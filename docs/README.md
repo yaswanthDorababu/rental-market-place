@@ -2,12 +2,15 @@
 
 This package describes a production-oriented local-first hybrid rental marketplace as a modular monolith. It is a design baseline for review; it does not create application code or infrastructure.
 
+Here, locality-first discovery means prioritizing nearby rental listings. It does not require offline synchronization; the API is online-oriented.
+
 ## Documents
 
 - [Architecture and module boundaries](architecture.md)
 - [Database schema](database-schema.md)
 - [API contracts](api-contracts.md)
 - [Security and operational requirements](security.md)
+- [Phase 0 threat model](threat-model.md)
 - [Development roadmap](roadmap.md)
 
 ## Decisions to validate before implementation

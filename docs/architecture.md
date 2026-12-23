@@ -4,7 +4,7 @@
 
 Build a Django modular monolith. One deployable application owns transactional business state and exposes a versioned REST API through Django REST Framework. PostgreSQL is the source of truth, with PostGIS for spatial search and constraints where useful. Redis supports Celery transport/cache/rate limiting; Celery workers process asynchronous work. JWT provides API authentication. S3-compatible object storage holds private media. OpenAPI documents the API.
 
-The product is local-first in the operational sense: the service and its data can run in a developer's or operator's local Docker environment, and core marketplace state does not depend on hosted proprietary services. External providers sit behind adapters. PostgreSQL, Redis, and S3-compatible storage can be provisioned locally. The API remains online-oriented; offline mutation/synchronization is not implied by this architecture and requires a separately reviewed client conflict model.
+The stack is local-first in the operational sense: the service and its data can run in a developer's or operator's local Docker environment, and core marketplace state does not depend on hosted proprietary services. External providers sit behind adapters. PostgreSQL, Redis, and S3-compatible storage can be provisioned locally. Locality-first discovery means prioritizing nearby rental listings. The API remains online-oriented; offline mutation/synchronization is not implied or required by this architecture.
 
 Suggested deployables from one codebase:
 
