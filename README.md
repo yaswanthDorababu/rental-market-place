@@ -1,6 +1,6 @@
 # Rental Marketplace Backend
 
-A Django modular monolith foundation for a hybrid rental marketplace. The initial setup provides Django REST Framework, PostgreSQL/PostGIS, Redis, Celery worker and Beat, private RustFS S3-compatible local storage, health/readiness checks, pytest, Ruff, and OpenAPI. Domain/business modules and live payment integrations are intentionally not included in Phase 0.
+A Django modular monolith foundation for a hybrid rental marketplace. The initial setup provides Django REST Framework, PostgreSQL/PostGIS, Redis, Celery worker and Beat, private RustFS S3-compatible local storage, health/readiness checks, pytest, Ruff, and OpenAPI. Phase 1 adds email-based accounts, JWT authentication, workspace membership and location-scoped authorization, invitations, and an audit foundation. Catalog, booking, payment, and other later-phase business modules are not included.
 
 “Locality-first discovery” means prioritizing nearby rental listings in search. It does not imply offline use or offline synchronization; the API is online-oriented.
 
@@ -8,23 +8,33 @@ See [`docs/`](docs/README.md) for the approved architecture baseline, schema, co
 
 ## Windows local setup
 
-Requirements: Windows 10/11, Docker Desktop with the Linux container engine running, and Python 3.12 or newer. Docker must be available as `docker` in PowerShell. Docker Compose v2 is used through `docker compose`.
+Requirements: Windows 10/11 and Docker Desktop with the Linux container engine running. Docker Compose v2 is used through `docker compose`.
 
 From the repository directory in PowerShell:
 
 ```powershell
-Copy-Item .env.example .env
+if (!(Test-Path .env)) { Copy-Item .env.example .env }
 docker compose up --build -d
 docker compose ps
 ```
 
-Wait for `postgres`, `redis`, `object-storage`, and the `web` health check to become healthy; `object-storage-init` should complete successfully. The application is at `http://localhost:8000/`, readiness at `http://localhost:8000/api/v1/ready/`, OpenAPI JSON at `http://localhost:8000/api/schema/`, and Swagger UI at `http://localhost:8000/api/docs/`. RustFS console is `http://localhost:9001/` (credentials from `.env.example`).
+Wait for `postgres`, `redis`, `object-storage`, and the `web` health check to become healthy; `object-storage-init` should complete successfully. If continuing from a Phase 0 database where Django's built-in user migrations were already applied, use a new database for Phase 1. A custom email-based user model must be present before Django's first auth/admin migrations; the existing Phase 0 schema is not migrated in place. To preserve the old database, create a separate local one:
 
-Initialize Django's built-in admin/auth tables:
+```powershell
+docker compose exec postgres createdb -U rental rental_phase1
+```
+
+Then change only the database name in `DATABASE_URL` in `.env` to `rental_phase1` (keep its existing username, password, and host), recreate the app services with `docker compose up --build -d`, and run `docker compose exec web python manage.py migrate`. Do not remove the old database volume unless you have backed up anything you need.
+
+For a fresh Phase 1 database, or after selecting the new database above, apply migrations:
 
 ```powershell
 docker compose exec web python manage.py migrate
 ```
+
+API liveness is at `http://localhost:8000/api/v1/health/`, readiness at `http://localhost:8000/api/v1/ready/`, OpenAPI JSON at `http://localhost:8000/api/schema/`, Swagger UI at `http://localhost:8000/api/docs/`, and the local email inbox at `http://localhost:8025/`. RustFS console is `http://localhost:9001/` (credentials from `.env.example`).
+
+Accounts use email-only sign-in and verification; phone identity is deferred. Registration and password recovery email are captured by Mailpit locally. Create a workspace after verifying the account. The API includes workspace listing/creation, roles, invitations, memberships, location scopes, and permission grants; interactive operations and authentication can be inspected in Swagger UI. Locality-first discovery is the planned nearby-listing discovery model, not offline synchronization, and is not implemented in this phase.
 
 Run Django system checks and tests in the web container:
 
@@ -33,13 +43,6 @@ docker compose exec web python manage.py check
 docker compose exec web pytest
 docker compose exec web ruff check .
 docker compose exec web ruff format --check .
-```
-
-The foundation defines no domain models, so there are no application migrations yet. When later phases add models, run migrations explicitly:
-
-```powershell
-docker compose exec web python manage.py makemigrations
-docker compose exec web python manage.py migrate
 ```
 
 To inspect service logs or stop the stack:
@@ -57,18 +60,4 @@ docker compose down --volumes
 
 Do not use the sample credentials or `.env` values in a deployed environment. Keep `.env` untracked and set production secrets through the deployment secret manager.
 
-## Direct Python checks (optional)
-
-If using a local Python environment instead of the app container, create and activate a virtual environment, then:
-
-```powershell
-py -3.12 -m venv .venv
-.\.venv\Scripts\Activate.ps1
-Copy-Item .env.example .env
-python -m pip install -e ".[dev]"
-docker compose up -d postgres redis object-storage object-storage-init
-python manage.py check
-pytest
-```
-
-Direct Python runs need `.env` endpoints changed from Docker service hostnames to `localhost` (`postgres`, `redis`, and `object-storage` values). The container-based steps above work without changing the example file.
+The supported Windows development path runs Django and its GIS dependencies inside Docker. Keep the `.env` service hostnames as provided; they resolve on the Compose network.

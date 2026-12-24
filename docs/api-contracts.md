@@ -14,11 +14,16 @@ All endpoints use `/api/v1/`. JSON is UTF-8. OpenAPI is generated from serialize
 
 | Area | Endpoint | Contract / access |
 |---|---|---|
-| Account | `GET /me` | Current account and verified contact summary. |
-| Workspace | `GET /workspaces`, `POST /workspaces` | List accessible workspaces; create individual/business subject to policy. |
-| Workspace | `GET/PATCH /workspaces/{id}` | Scoped workspace details/settings; owner/admin permission. |
-| Membership | `GET/POST /workspaces/{id}/memberships`, `PATCH/DELETE /workspaces/{id}/memberships/{membership_id}` | Invite/grant/revoke; privileged action, audited and scoped. |
-| Location | `GET/POST /workspaces/{id}/locations`, `PATCH /locations/{id}` | Business locations and service area; location permission. |
+| Account | `POST /auth/register`, `POST /auth/email/verify`, `POST /auth/email/resend-verification` | Email-only account creation and verification; phone identity is deferred. |
+| Account | `POST /auth/password-reset`, `POST /auth/password-reset/confirm` | Enumeration-resistant email recovery and one-time reset token. |
+| Account | `GET/PATCH /me` | Current account profile; email and verification state are read-only. |
+| Authentication | `POST /auth/token`, `POST /auth/refresh`, `POST /auth/logout` | Verified-email JWT login, rotating refresh, and refresh-token revocation. |
+| Workspace | `GET/POST /workspaces`, `GET/PATCH /workspaces/{id}` | List/create accessible workspaces and update workspace details; membership and permissions required. |
+| Roles | `GET /workspaces/{id}/roles` | Read system and workspace role bundles within the authorized workspace. |
+| Membership | `GET/POST /workspaces/{id}/memberships`, `PATCH/DELETE /workspaces/{id}/memberships/{membership_id}` | Create email invitations, update and revoke memberships; restricted by role and location scope. |
+| Invitations | `GET/DELETE /workspaces/{id}/invitations`, `POST /workspace-invitations/accept` | Manage invitations in authorized scope; acceptance requires a verified matching email. |
+| Permission grants | `GET/POST /workspaces/{id}/memberships/{membership_id}/permissions`, `DELETE .../{grant_id}` | Add, inspect, and revoke scoped allow/deny grants; workspace and location authorization applies. |
+| Location | `GET/POST /workspaces/{id}/locations`, `GET/PATCH /locations/{id}` | Workspace locations with optional PostGIS coordinates; access is location-scoped. |
 | Catalog | `GET /categories`, `GET /categories/{id}/schema` | Active category and attribute schema versions. |
 | Catalog | `POST /listings`, `GET /listings/{id}`, `PATCH /listings/{id}`, `POST /listings/{id}/publish` | Producer CRUD; object permission, validation and moderation/risk gate. |
 | Inventory | `POST /listings/{id}/units`, `GET /listings/{id}/units`, `PATCH /units/{id}` | Create/list/update individual units; unit/location permissions. |

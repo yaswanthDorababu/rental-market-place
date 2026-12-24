@@ -1,0 +1,76 @@
+from django.urls import path
+
+from .views import (
+    AcceptWorkspaceInvitationView,
+    WorkspaceDetailView,
+    WorkspaceInvitationDetailView,
+    WorkspaceInvitationListView,
+    WorkspaceListCreateView,
+    WorkspaceLocationDetailView,
+    WorkspaceLocationListCreateView,
+    WorkspaceMembershipDetailView,
+    WorkspaceMembershipListCreateView,
+    WorkspacePermissionGrantDetailView,
+    WorkspacePermissionGrantListCreateView,
+    WorkspaceRoleListView,
+)
+
+urlpatterns = [
+    path("workspaces/", WorkspaceListCreateView.as_view(), name="workspace-list"),
+    path(
+        "workspaces/<uuid:workspace_id>/",
+        WorkspaceDetailView.as_view(),
+        name="workspace-detail",
+    ),
+    path(
+        "workspaces/<uuid:workspace_id>/roles/",
+        WorkspaceRoleListView.as_view(),
+        name="workspace-role-list",
+    ),
+    path(
+        "workspaces/<uuid:workspace_id>/memberships/",
+        WorkspaceMembershipListCreateView.as_view(),
+        name="workspace-membership-list",
+    ),
+    path(
+        "workspaces/<uuid:workspace_id>/memberships/<uuid:membership_id>/",
+        WorkspaceMembershipDetailView.as_view(),
+        name="workspace-membership-detail",
+    ),
+    path(
+        "workspaces/<uuid:workspace_id>/memberships/<uuid:membership_id>/permissions/",
+        WorkspacePermissionGrantListCreateView.as_view(),
+        name="workspace-permission-list",
+    ),
+    path(
+        "workspaces/<uuid:workspace_id>/memberships/<uuid:membership_id>/permissions/"
+        "<uuid:grant_id>/",
+        WorkspacePermissionGrantDetailView.as_view(),
+        name="workspace-permission-detail",
+    ),
+    path(
+        "workspaces/<uuid:workspace_id>/invitations/",
+        WorkspaceInvitationListView.as_view(),
+        name="workspace-invitation-list",
+    ),
+    path(
+        "workspaces/<uuid:workspace_id>/invitations/<uuid:invitation_id>/",
+        WorkspaceInvitationDetailView.as_view(),
+        name="workspace-invitation-detail",
+    ),
+    path(
+        "workspace-invitations/accept/",
+        AcceptWorkspaceInvitationView.as_view(),
+        name="workspace-invitation-accept",
+    ),
+    path(
+        "workspaces/<uuid:workspace_id>/locations/",
+        WorkspaceLocationListCreateView.as_view(),
+        name="workspace-location-list",
+    ),
+    path(
+        "locations/<uuid:location_id>/",
+        WorkspaceLocationDetailView.as_view(),
+        name="workspace-location-detail",
+    ),
+]

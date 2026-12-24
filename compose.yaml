@@ -28,6 +28,11 @@ services:
       timeout: 3s
       retries: 20
 
+  mailpit:
+    image: axllent/mailpit:v1.35.1
+    ports:
+      - "127.0.0.1:8025:8025"
+
   object-storage:
     image: rustfs/rustfs:1.1.0
     command: ["/data"]
@@ -74,6 +79,8 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      mailpit:
+        condition: service_started
       object-storage-init:
         condition: service_completed_successfully
     healthcheck:

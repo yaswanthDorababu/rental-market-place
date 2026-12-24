@@ -1,4 +1,4 @@
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 
 class RequestContextMiddleware:
@@ -6,7 +6,11 @@ class RequestContextMiddleware:
         self.get_response = get_response
 
     def __call__(self, request):
-        correlation_id = request.headers.get("X-Correlation-ID") or str(uuid4())
+        supplied_id = request.headers.get("X-Correlation-ID")
+        try:
+            correlation_id = str(UUID(supplied_id)) if supplied_id else str(uuid4())
+        except ValueError:
+            correlation_id = str(uuid4())
         request.correlation_id = correlation_id
         response = self.get_response(request)
         response["X-Correlation-ID"] = correlation_id
