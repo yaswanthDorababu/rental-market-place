@@ -3,13 +3,28 @@ from pathlib import Path
 
 import environ
 
+try:
+    import osgeo
+except ImportError:
+    osgeo = None
+
 BASE_DIR = Path(__file__).resolve().parent.parent
 env = environ.Env(
     DJANGO_DEBUG=(bool, False),
     DJANGO_ALLOWED_HOSTS=(list, ["localhost", "127.0.0.1"]),
     DJANGO_CSRF_TRUSTED_ORIGINS=(list, []),
+    DJANGO_USE_SQLITE=(bool, False),
 )
 environ.Env.read_env(BASE_DIR / ".env")
+
+if osgeo is not None:
+    osgeo_dir = Path(osgeo.__file__).resolve().parent
+    gdal_library = osgeo_dir / "gdal.dll"
+    geos_library = osgeo_dir / "geos_c.dll"
+    if gdal_library.exists():
+        GDAL_LIBRARY_PATH = str(gdal_library)
+    if geos_library.exists():
+        GEOS_LIBRARY_PATH = str(geos_library)
 
 SECRET_KEY = env("DJANGO_SECRET_KEY", default="unsafe-development-key-change-me")
 DEBUG = env("DJANGO_DEBUG")
@@ -37,6 +52,7 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "config.middleware.RequestContextMiddleware",
 ]
 
 ROOT_URLCONF = "config.urls"
@@ -57,10 +73,21 @@ TEMPLATES = [
 WSGI_APPLICATION = "config.wsgi.application"
 ASGI_APPLICATION = "config.asgi.application"
 
-DATABASES = {
-    "default": env.db("DATABASE_URL", default="postgis://rental:rental@localhost:5432/rental")
-}
-DATABASES["default"]["ENGINE"] = "django.contrib.gis.db.backends.postgis"
+if env("DJANGO_USE_SQLITE"):
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.sqlite3",
+            "NAME": BASE_DIR / "test.sqlite3",
+        }
+    }
+else:
+    DATABASES = {
+        "default": env.db(
+            "DATABASE_URL",
+            default="postgis://rental:rental@localhost:5432/rental",
+        )
+    }
+    DATABASES["default"]["ENGINE"] = "django.contrib.gis.db.backends.postgis"
 
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
@@ -133,7 +160,7 @@ STORAGES = {
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,
-    "formatters": {"plain": {"format": "{levelname} {asctime} {name} {message}", "style": "{"}},
-    "handlers": {"console": {"class": "logging.StreamHandler", "formatter": "plain"}},
+    "formatters": {"json": {"()": "config.logging.JsonFormatter"}},
+    "handlers": {"console": {"class": "logging.StreamHandler", "formatter": "json"}},
     "root": {"handlers": ["console"], "level": env("DJANGO_LOG_LEVEL", default="INFO")},
 }

@@ -1,10 +1,17 @@
 .git
 .env
+.env.*
+!.env.example
 .venv
+.venv*/
 venv
+*.egg-info
 __pycache__
 .pytest_cache
 .ruff_cache
 *.py[cod]
+.coverage
+htmlcov
+test.sqlite3
 media
 staticfiles

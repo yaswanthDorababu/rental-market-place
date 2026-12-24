@@ -1,6 +1,6 @@
 # Rental Marketplace Backend
 
-A Django modular monolith foundation for a hybrid rental marketplace. The initial setup provides Django REST Framework, PostgreSQL/PostGIS, Redis, Celery worker and Beat, private S3-compatible local storage, health/readiness checks, pytest, Ruff, and OpenAPI. Domain/business modules and live payment integrations are intentionally not included in Phase 0.
+A Django modular monolith foundation for a hybrid rental marketplace. The initial setup provides Django REST Framework, PostgreSQL/PostGIS, Redis, Celery worker and Beat, private RustFS S3-compatible local storage, health/readiness checks, pytest, Ruff, and OpenAPI. Domain/business modules and live payment integrations are intentionally not included in Phase 0.
 
 “Locality-first discovery” means prioritizing nearby rental listings in search. It does not imply offline use or offline synchronization; the API is online-oriented.
 
@@ -18,7 +18,7 @@ docker compose up --build -d
 docker compose ps
 ```
 
-Wait for `postgres`, `redis`, `minio`, and the `web` health check to become healthy; `minio-init` should complete successfully. The application is at `http://localhost:8000/`, readiness at `http://localhost:8000/api/v1/ready/`, OpenAPI JSON at `http://localhost:8000/api/schema/`, and Swagger UI at `http://localhost:8000/api/docs/`. MinIO console is `http://localhost:9001/` (credentials from `.env.example`).
+Wait for `postgres`, `redis`, `object-storage`, and the `web` health check to become healthy; `object-storage-init` should complete successfully. The application is at `http://localhost:8000/`, readiness at `http://localhost:8000/api/v1/ready/`, OpenAPI JSON at `http://localhost:8000/api/schema/`, and Swagger UI at `http://localhost:8000/api/docs/`. RustFS console is `http://localhost:9001/` (credentials from `.env.example`).
 
 Initialize Django's built-in admin/auth tables:
 
@@ -66,9 +66,9 @@ py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 Copy-Item .env.example .env
 python -m pip install -e ".[dev]"
-docker compose up -d postgres redis minio minio-init
+docker compose up -d postgres redis object-storage object-storage-init
 python manage.py check
 pytest
 ```
 
-Direct Python runs need `.env` endpoints changed from Docker service hostnames to `localhost` (`postgres`, `redis`, and `minio` values). The container-based steps above work without changing the example file.
+Direct Python runs need `.env` endpoints changed from Docker service hostnames to `localhost` (`postgres`, `redis`, and `object-storage` values). The container-based steps above work without changing the example file.

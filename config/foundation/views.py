@@ -1,11 +1,12 @@
+from botocore.exceptions import BotoCoreError
 from django.conf import settings
+from django.core.files.storage import default_storage
 from django.db import connection
 from django.db.utils import OperationalError
 from django.http import JsonResponse
 from django.views.decorators.http import require_GET
 from redis import Redis
 from redis.exceptions import RedisError
-from storages.backends.s3 import S3Storage
 
 
 @require_GET
@@ -30,10 +31,9 @@ def readiness(request):
         checks["redis"] = "unavailable"
 
     try:
-        storage = S3Storage()
-        storage.connection.meta.client.head_bucket(Bucket=storage.bucket_name)
+        default_storage.connection.meta.client.head_bucket(Bucket=default_storage.bucket_name)
         checks["object_storage"] = "ok"
-    except Exception:
+    except BotoCoreError:
         checks["object_storage"] = "unavailable"
 
     ready = all(value == "ok" for value in checks.values())

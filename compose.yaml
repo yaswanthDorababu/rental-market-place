@@ -2,9 +2,9 @@ services:
   postgres:
     image: postgis/postgis:16-3.4
     environment:
-      POSTGRES_DB: rental
-      POSTGRES_USER: rental
-      POSTGRES_PASSWORD: rental-local-password
+      POSTGRES_DB: ${POSTGRES_DB:-rental}
+      POSTGRES_USER: ${POSTGRES_USER:-rental}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-rental-local-password}
     ports:
       - "127.0.0.1:5432:5432"
     volumes:
@@ -28,27 +28,39 @@ services:
       timeout: 3s
       retries: 20
 
-  minio:
-    image: minio/minio:RELEASE.2025-04-22T22-12-26Z
-    command: ["server", "/data", "--console-address", ":9001"]
+  object-storage:
+    image: rustfs/rustfs:1.1.0
+    command: ["/data"]
     environment:
-      MINIO_ROOT_USER: rental-local
-      MINIO_ROOT_PASSWORD: rental-local-secret
+      RUSTFS_ACCESS_KEY: ${AWS_ACCESS_KEY_ID:-rental-local}
+      RUSTFS_SECRET_KEY: ${AWS_SECRET_ACCESS_KEY:-rental-local-secret}
+      RUSTFS_ADDRESS: ":9000"
+      RUSTFS_CONSOLE_ADDRESS: ":9001"
+      RUSTFS_CONSOLE_ENABLE: "true"
+      RUSTFS_OBS_LOGGER_LEVEL: info
     ports:
       - "127.0.0.1:9000:9000"
       - "127.0.0.1:9001:9001"
     volumes:
-      - minio_data:/data
+      - object_storage_data:/data
+    networks:
+      default:
+        aliases:
+          - minio
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:9000/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 20s
 
-  minio-init:
-    image: minio/mc:RELEASE.2025-04-16T18-13-26Z
+  object-storage-init:
+    build: .
+    env_file: .env
+    command: ["python", "-m", "config.foundation.storage_setup"]
     depends_on:
-      minio:
-        condition: service_started
-    entrypoint: ["/bin/sh", "-c"]
-    command: >-
-      mc alias set local http://minio:9000 rental-local rental-local-secret &&
-      until mc ready local; do sleep 2; done && mc mb --ignore-existing local/rental-media
+      object-storage:
+        condition: service_healthy
     restart: "no"
 
   web:
@@ -62,7 +74,7 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
-      minio-init:
+      object-storage-init:
         condition: service_completed_successfully
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health/', timeout=2)"]
@@ -79,7 +91,7 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
-      minio-init:
+      object-storage-init:
         condition: service_completed_successfully
 
   beat:
@@ -95,5 +107,5 @@ services:
 volumes:
   postgres_data:
   redis_data:
-  minio_data:
+  object_storage_data:
   celery_beat_data:
