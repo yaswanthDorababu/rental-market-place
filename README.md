@@ -40,6 +40,7 @@ Run Django system checks and tests in the web container:
 
 ```powershell
 docker compose exec web python manage.py check
+docker compose exec web python manage.py collectstatic --noinput
 docker compose exec web pytest
 docker compose exec web ruff check .
 docker compose exec web ruff format --check .
@@ -61,6 +62,10 @@ docker compose down --volumes
 Do not use the sample credentials or `.env` values in a deployed environment. Keep `.env` untracked and set production secrets through the deployment secret manager.
 
 The supported Windows development path runs Django and its GIS dependencies inside Docker. Keep the `.env` service hostnames as provided; they resolve on the Compose network.
+
+## Production configuration validation
+
+The Docker image collects Django static files during build. In a deployment environment, configure the required production settings and then run `python manage.py check --deploy` before release. Keep `DJANGO_SECRET_KEY` in the host's secret manager; never put production credentials in `.env.example` or the repository. Production must set the public API/frontend URLs, exact allowed hosts and CORS origins, `DJANGO_SECURE_SSL_REDIRECT=true`, managed database/Redis/S3 endpoints, and transactional email settings.
 
 ## Frontend
 

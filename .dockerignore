@@ -1,4 +1,7 @@
 .git
+frontend/
+.github/
+docs/
 .env
 .env.*
 !.env.example

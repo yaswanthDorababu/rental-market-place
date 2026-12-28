@@ -1,4 +1,4 @@
-import json
+from urllib.parse import parse_qs, urlparse
 
 import pytest
 from django.core import mail
@@ -8,9 +8,15 @@ from rest_framework.test import APIClient
 from accounts.models import User
 
 
+def action_from_email(body):
+    link = next(line for line in body.splitlines() if line.startswith("http"))
+    return parse_qs(urlparse(link).query)
+
+
 @pytest.mark.django_db
 def test_registration_requires_email_verification_before_jwt_login(settings):
     settings.EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
+    settings.PUBLIC_FRONTEND_URL = "https://market.example.test"
     client = APIClient()
     password = "A-Strong-Password-2026!"
     registration = client.post(
@@ -31,9 +37,14 @@ def test_registration_requires_email_verification_before_jwt_login(settings):
         == 401
     )
 
-    action = next(
-        json.loads(line) for line in mail.outbox[0].body.splitlines() if line.startswith("{")
+    verification_link = next(
+        line for line in mail.outbox[0].body.splitlines() if line.startswith("http")
     )
+    parsed_verification_link = urlparse(verification_link)
+    assert parsed_verification_link.scheme == "https"
+    assert parsed_verification_link.netloc == "market.example.test"
+    assert parsed_verification_link.path == "/verify-email"
+    action = {key: value[0] for key, value in action_from_email(mail.outbox[0].body).items()}
     verified = client.post(
         "/api/v1/auth/email/verify/",
         action,
@@ -53,6 +64,7 @@ def test_registration_requires_email_verification_before_jwt_login(settings):
 @pytest.mark.django_db
 def test_password_reset_and_rotating_refresh_revocation(settings):
     settings.EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
+    settings.PUBLIC_FRONTEND_URL = "https://market.example.test"
     user = User.objects.create_user("person@example.com", password="Initial-Password-2026!")
     user.email_verified_at = timezone.now()
     user.save(update_fields=("email_verified_at",))
@@ -70,9 +82,12 @@ def test_password_reset_and_rotating_refresh_revocation(settings):
         format="json",
     )
     assert reset_response.status_code == 200
-    reset_action = next(
-        json.loads(line) for line in mail.outbox[0].body.splitlines() if line.startswith("{")
-    )
+    reset_link = next(line for line in mail.outbox[0].body.splitlines() if line.startswith("http"))
+    parsed_reset_link = urlparse(reset_link)
+    assert parsed_reset_link.scheme == "https"
+    assert parsed_reset_link.netloc == "market.example.test"
+    assert parsed_reset_link.path == "/reset-password"
+    reset_action = {key: value[0] for key, value in action_from_email(mail.outbox[0].body).items()}
     reset_action["new_password"] = "Replacement-Password-2026!"
     assert (
         client.post(
