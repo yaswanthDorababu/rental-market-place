@@ -61,3 +61,7 @@ docker compose down --volumes
 Do not use the sample credentials or `.env` values in a deployed environment. Keep `.env` untracked and set production secrets through the deployment secret manager.
 
 The supported Windows development path runs Django and its GIS dependencies inside Docker. Keep the `.env` service hostnames as provided; they resolve on the Compose network.
+
+## Frontend
+
+The React/TypeScript frontend connects to the implemented account and workspace APIs. Its Windows setup, environment variables, available API flows, and checks are documented in [`frontend/README.md`](frontend/README.md). Marketplace search, listings, bookings, and provider operations remain out of scope until their backend roadmap phases are implemented.
