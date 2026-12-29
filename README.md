@@ -67,6 +67,8 @@ The supported Windows development path runs Django and its GIS dependencies insi
 
 The Docker image collects Django static files during build. In a deployment environment, configure the required production settings and then run `python manage.py check --deploy` before release. Keep `DJANGO_SECRET_KEY` in the host's secret manager; never put production credentials in `.env.example` or the repository. Production must set the public API/frontend URLs, exact allowed hosts and CORS origins, `DJANGO_SECURE_SSL_REDIRECT=true`, managed database/Redis/S3 endpoints, and transactional email settings.
 
+HSTS subdomain inclusion and preload are disabled by default. Django's deployment check will warn about these settings; enable them only after confirming every affected subdomain is permanently HTTPS-only and accepting the consequences of HSTS preload. The prior Phase 0 local database also cannot be upgraded in place to the custom email-based user model; use the separate-database procedure above rather than faking migrations or deleting existing data.
+
 ## Frontend
 
 The React/TypeScript frontend connects to the implemented account and workspace APIs. Its Windows setup, environment variables, available API flows, and checks are documented in [`frontend/README.md`](frontend/README.md). Marketplace search, listings, bookings, and provider operations remain out of scope until their backend roadmap phases are implemented.
