@@ -63,6 +63,56 @@ Do not use the sample credentials or `.env` values in a deployed environment. Ke
 
 The supported Windows development path runs Django and its GIS dependencies inside Docker. Keep the `.env` service hostnames as provided; they resolve on the Compose network.
 
+### Native Windows backend (optional)
+
+When running Django from `.venv-new` instead of Docker, keep Compose's `.env` unchanged and create a git-ignored `.env.local` with the local-only settings:
+
+```dotenv
+DATABASE_URL=postgis://rental_dev:YOUR_LOCAL_PASSWORD@127.0.0.1:5432/rental_marketplace_dev
+OSGEO4W_ROOT=C:\Users\yaswanth\AppData\Local\Programs\OSGeo4W
+REDIS_URL=redis://127.0.0.1:6379/0
+CELERY_RESULT_BACKEND=redis://127.0.0.1:6379/1
+AWS_S3_ENDPOINT_URL=http://127.0.0.1:9000
+EMAIL_HOST=127.0.0.1
+EMAIL_PORT=1025
+```
+
+Start only the local Redis, RustFS, and Mailpit dependencies from PowerShell at the repository root:
+
+```powershell
+if (!(Test-Path .env)) { Copy-Item .env.example .env }
+docker compose up -d redis object-storage mailpit
+docker compose ps
+docker compose run --rm object-storage-init
+docker compose exec redis redis-cli ping
+curl.exe http://127.0.0.1:9000/health
+```
+
+The native PostgreSQL service already occupies port 5432, so do not start the Compose `postgres` service for this setup. The Redis, S3, and SMTP endpoint overrides above make native Django use host loopback rather than Compose-only service names. Mailpit captures local email at `http://127.0.0.1:8025/`; its SMTP port is published only on loopback. Keep the local S3 credentials and bucket settings in the ignored `.env`/`.env.local` files; the initializer ensures the configured bucket exists.
+
+Create the `rental_dev` role with a local password, then create the separate `rental_marketplace_dev` database owned by that role. Run StackBuilder as Administrator and install the PostGIS extension package compatible with PostgreSQL 18 first; this project requires the server-side PostGIS extension, not only the OSGeo4W GDAL/GEOS client libraries. Then enable it in the new database with `CREATE EXTENSION postgis;`. Do not reuse the old Phase 0 database or the production database.
+
+Use an elevated/authorized local PostgreSQL account to create the role and database. The PostgreSQL command-line tools prompt for passwords without putting them in command history:
+
+```powershell
+$pgBin = "C:\Program Files\PostgreSQL\18\bin"
+& "$pgBin\createuser.exe" -h 127.0.0.1 -p 5432 -U postgres -P -W rental_dev
+& "$pgBin\createdb.exe" -h 127.0.0.1 -p 5432 -U postgres -O rental_dev rental_marketplace_dev
+& "$pgBin\psql.exe" -h 127.0.0.1 -p 5432 -U postgres -d rental_marketplace_dev -c "CREATE EXTENSION postgis;"
+```
+
+Replace `YOUR_LOCAL_PASSWORD` in `.env.local` with the new role's password (URL-encode special characters). Run checks and migrations only against this local database:
+
+```powershell
+.\.venv-new\Scripts\python.exe manage.py check
+.\.venv-new\Scripts\python.exe manage.py migrate
+.\.venv-new\Scripts\python.exe manage.py runserver 127.0.0.1:8000
+```
+
+The settings loader reads `.env.local` before `.env`, while already-exported process environment variables retain precedence. Restart Django after changing `.env.local` so it reloads the values. `.env.local` is excluded from Git and is not copied into the production Docker image.
+
+With Django running, verify the full local dependency set with `curl.exe http://127.0.0.1:8000/api/v1/ready/`; readiness should return HTTP 200 and report the database, Redis, and object storage as `ok`.
+
 ## Production configuration validation
 
 The Docker image collects Django static files during build. In a deployment environment, configure the required production settings and then run `python manage.py check --deploy` before release. Keep `DJANGO_SECRET_KEY` in the host's secret manager; never put production credentials in `.env.example` or the repository. Production must set the public API/frontend URLs, exact allowed hosts and CORS origins, `DJANGO_SECURE_SSL_REDIRECT=true`, managed database/Redis/S3 endpoints, and transactional email settings.

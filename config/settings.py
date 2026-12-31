@@ -1,14 +1,10 @@
+import os
 import secrets
 from datetime import timedelta
 from pathlib import Path
 
 import environ
 from django.core.exceptions import ImproperlyConfigured
-
-try:
-    import osgeo
-except ImportError:
-    osgeo = None
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 env = environ.Env(
@@ -17,15 +13,30 @@ env = environ.Env(
     DJANGO_CSRF_TRUSTED_ORIGINS=(list, []),
     DJANGO_USE_SQLITE=(bool, False),
 )
+environ.Env.read_env(BASE_DIR / ".env.local")
 environ.Env.read_env(BASE_DIR / ".env")
 
-if osgeo is not None:
-    osgeo_dir = Path(osgeo.__file__).resolve().parent
-    gdal_library = osgeo_dir / "gdal.dll"
-    geos_library = osgeo_dir / "geos_c.dll"
-    if gdal_library.exists():
+if os.name == "nt":
+    osgeo4w_root = env("OSGEO4W_ROOT", default="")
+    if osgeo4w_root:
+        osgeo4w_bin = Path(osgeo4w_root) / "bin"
+        if not osgeo4w_bin.is_dir():
+            raise ImproperlyConfigured(
+                f"OSGEO4W_ROOT does not contain a bin directory: {osgeo4w_bin}"
+            )
+
+        gdal_library = osgeo4w_bin / "gdal313.dll"
+        geos_library = osgeo4w_bin / "geos_c.dll"
+        missing_libraries = [
+            str(library) for library in (gdal_library, geos_library) if not library.is_file()
+        ]
+        if missing_libraries:
+            raise ImproperlyConfigured(
+                "OSGeo4W GIS libraries were not found: " + ", ".join(missing_libraries)
+            )
+
+        _osgeo4w_dll_directory = os.add_dll_directory(str(osgeo4w_bin))
         GDAL_LIBRARY_PATH = str(gdal_library)
-    if geos_library.exists():
         GEOS_LIBRARY_PATH = str(geos_library)
 
 DEBUG = env("DJANGO_DEBUG")
