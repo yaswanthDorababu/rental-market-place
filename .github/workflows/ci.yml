@@ -53,6 +53,10 @@ jobs:
       AWS_S3_ENDPOINT_URL: http://localhost:9000
     steps:
       - uses: actions/checkout@v4
+      - name: Install GeoDjango system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y gdal-bin libgdal-dev libgeos-dev libproj-dev
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
