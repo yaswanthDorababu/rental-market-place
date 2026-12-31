@@ -88,6 +88,42 @@ def test_production_secret_key_is_required():
     assert "DJANGO_SECRET_KEY is required when DJANGO_DEBUG is false." in result.stderr
 
 
+def test_render_external_url_is_used_for_public_account_links():
+    environment = os.environ.copy()
+    environment.update(
+        {
+            "DJANGO_SETTINGS_MODULE": "config.settings",
+            "DJANGO_DEBUG": "false",
+            "DJANGO_SECRET_KEY": "test-only-secret-key-" + ("x" * 64),
+            "DJANGO_ALLOWED_HOSTS": "rental.example.onrender.com",
+            "RENDER_EXTERNAL_URL": "https://rental.example.onrender.com",
+            "PUBLIC_API_URL": "",
+            "PUBLIC_FRONTEND_URL": "",
+        }
+    )
+
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            (
+                "import json; from django.conf import settings; "
+                "print(json.dumps([settings.PUBLIC_API_URL, settings.PUBLIC_FRONTEND_URL]))"
+            ),
+        ],
+        cwd=PROJECT_ROOT,
+        env=environment,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+
+    assert json.loads(result.stdout) == [
+        "https://rental.example.onrender.com",
+        "https://rental.example.onrender.com",
+    ]
+
+
 def test_wildcard_cors_origin_is_rejected():
     environment = os.environ.copy()
     environment.update(

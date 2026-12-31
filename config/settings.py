@@ -157,6 +157,8 @@ USE_I18N = True
 USE_TZ = True
 STATIC_URL = "/static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
+FRONTEND_DIST_DIR = BASE_DIR / "frontend" / "dist"
+STATICFILES_DIRS = [("frontend", FRONTEND_DIST_DIR)] if FRONTEND_DIST_DIR.is_dir() else []
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 REST_FRAMEWORK = {
@@ -196,8 +198,23 @@ SPECTACULAR_SETTINGS = {
     "SECURITY": [{"BearerAuth": []}],
 }
 
-PUBLIC_API_URL = env("PUBLIC_API_URL", default="http://localhost:8000")
-PUBLIC_FRONTEND_URL = env("PUBLIC_FRONTEND_URL", default="http://localhost:5173")
+RENDER_EXTERNAL_URL = env("RENDER_EXTERNAL_URL", default="")
+PUBLIC_API_URL = (
+    env(
+        "PUBLIC_API_URL",
+        default="",
+    )
+    or RENDER_EXTERNAL_URL
+    or "http://localhost:8000"
+)
+PUBLIC_FRONTEND_URL = (
+    env(
+        "PUBLIC_FRONTEND_URL",
+        default="",
+    )
+    or RENDER_EXTERNAL_URL
+    or ("http://localhost:5173" if DEBUG else PUBLIC_API_URL)
+)
 WORKSPACE_INVITATION_TTL_HOURS = env.int("WORKSPACE_INVITATION_TTL_HOURS", default=72)
 EMAIL_BACKEND = env(
     "EMAIL_BACKEND",
