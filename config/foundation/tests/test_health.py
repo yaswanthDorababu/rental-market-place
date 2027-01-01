@@ -1,7 +1,8 @@
 from unittest.mock import patch
 
-from botocore.exceptions import EndpointConnectionError
-from django.test import Client, SimpleTestCase
+from django.test import Client, SimpleTestCase, override_settings
+
+from config.foundation.supabase_storage import SupabaseStorageError
 
 
 class HealthEndpointTests(SimpleTestCase):
@@ -13,30 +14,102 @@ class HealthEndpointTests(SimpleTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), {"status": "ok"})
 
-    @patch("config.foundation.views.default_storage")
+    @override_settings(
+        OBJECT_STORAGE_REQUIRED=False,
+        SUPABASE_URL="",
+        SUPABASE_SECRET_KEY="",
+    )
     @patch("config.foundation.views.Redis.from_url")
     @patch("config.foundation.views.connection")
-    def test_readiness_reports_available_dependencies(self, connection, redis_from_url, storage):
+    def test_readiness_allows_unconfigured_optional_storage(self, connection, redis_from_url):
         redis_from_url.return_value.ping.return_value = True
-        storage.connection.meta.client.head_bucket.return_value = {}
         response = self.client.get("/api/v1/ready/")
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["status"], "ready")
-        self.assertEqual(set(response.json()["checks"]), {"database", "redis", "object_storage"})
+        self.assertEqual(
+            response.json()["checks"],
+            {
+                "database": "ok",
+                "redis": "ok",
+                "supabase_storage": "not_required",
+            },
+        )
 
-    @patch("config.foundation.views.default_storage")
+    @override_settings(
+        OBJECT_STORAGE_REQUIRED=True,
+        SUPABASE_URL="https://project.supabase.co",
+        SUPABASE_SECRET_KEY="test-secret",
+    )
+    @patch("config.foundation.views.check_supabase_storage")
     @patch("config.foundation.views.Redis.from_url")
     @patch("config.foundation.views.connection")
-    def test_readiness_returns_503_if_dependency_is_unavailable(
-        self, connection, redis_from_url, storage
+    def test_readiness_reports_available_dependencies(
+        self, connection, redis_from_url, check_storage
     ):
         redis_from_url.return_value.ping.return_value = True
-        storage.connection.meta.client.head_bucket.side_effect = EndpointConnectionError(
-            endpoint_url="http://storage:9000"
+        response = self.client.get("/api/v1/ready/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["status"], "ready")
+        self.assertEqual(
+            set(response.json()["checks"]),
+            {"database", "redis", "supabase_storage"},
         )
+        self.assertEqual(response.json()["checks"]["supabase_storage"], "ok")
+        check_storage.assert_called_once_with()
+
+    @override_settings(
+        OBJECT_STORAGE_REQUIRED=True,
+        SUPABASE_URL="https://project.supabase.co",
+        SUPABASE_SECRET_KEY="test-secret",
+    )
+    @patch(
+        "config.foundation.views.check_supabase_storage",
+        side_effect=SupabaseStorageError("bucket unavailable"),
+    )
+    @patch("config.foundation.views.Redis.from_url")
+    @patch("config.foundation.views.connection")
+    def test_readiness_returns_503_if_required_storage_is_unavailable(
+        self, connection, redis_from_url, check_storage
+    ):
+        redis_from_url.return_value.ping.return_value = True
         response = self.client.get("/api/v1/ready/")
         self.assertEqual(response.status_code, 503)
-        self.assertEqual(response.json()["checks"]["object_storage"], "unavailable")
+        self.assertEqual(response.json()["checks"]["supabase_storage"], "unavailable")
+
+    @override_settings(
+        OBJECT_STORAGE_REQUIRED=False,
+        SUPABASE_URL="https://project.supabase.co",
+        SUPABASE_SECRET_KEY="test-secret",
+    )
+    @patch(
+        "config.foundation.views.check_supabase_storage",
+        side_effect=SupabaseStorageError("bucket unavailable"),
+    )
+    @patch("config.foundation.views.Redis.from_url")
+    @patch("config.foundation.views.connection")
+    def test_optional_storage_outage_is_reported_without_blocking_readiness(
+        self, connection, redis_from_url, check_storage
+    ):
+        redis_from_url.return_value.ping.return_value = True
+        response = self.client.get("/api/v1/ready/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["status"], "ready")
+        self.assertEqual(response.json()["checks"]["supabase_storage"], "unavailable")
+
+    @override_settings(
+        OBJECT_STORAGE_REQUIRED=True,
+        SUPABASE_URL="",
+        SUPABASE_SECRET_KEY="",
+    )
+    @patch("config.foundation.views.Redis.from_url")
+    @patch("config.foundation.views.connection")
+    def test_required_storage_without_configuration_blocks_readiness(
+        self, connection, redis_from_url
+    ):
+        redis_from_url.return_value.ping.return_value = True
+        response = self.client.get("/api/v1/ready/")
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response.json()["checks"]["supabase_storage"], "unavailable")
 
 
 class FoundationEndpointTests(SimpleTestCase):

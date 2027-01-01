@@ -6,7 +6,7 @@ Implementation begins only after architecture review and approval. Each phase is
 
 Resolve jurisdiction/currency/merchant-of-record/payment and tax model, identity requirements, delivery cardinality, privacy/retention, provider choices, and initial policies. Establish repository conventions, Docker Compose for local dependencies, environment/secret handling, CI, formatting/type/lint/security checks, pytest setup, OpenAPI generation, health checks, structured logging, and migration workflow. Add no business module before these conventions are reviewed.
 
-**Exit:** clean local start; PostgreSQL/PostGIS, Redis, and S3-compatible storage healthy; CI builds; documented configuration and threat model accepted.
+**Exit:** clean local start; PostgreSQL/PostGIS and Redis healthy; Supabase Storage is optional locally and private/required when configured for production; CI builds; documented configuration and threat model accepted.
 
 ## Phase 1 — Accounts and workspace authorization
 

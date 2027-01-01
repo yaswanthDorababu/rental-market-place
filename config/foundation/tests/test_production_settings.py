@@ -25,6 +25,9 @@ def load_production_settings(**overrides):
             "DJANGO_SECURE_HSTS_SECONDS": "31536000",
             "PUBLIC_API_URL": "https://api.example.test",
             "PUBLIC_FRONTEND_URL": "https://app.example.test",
+            "SUPABASE_URL": "https://storage.example.test",
+            "SUPABASE_SECRET_KEY": "test-only-storage-key",
+            "OBJECT_STORAGE_REQUIRED": "true",
         }
     )
     environment.update(overrides)
@@ -47,6 +50,9 @@ print(json.dumps({
     "content_type_nosniff": settings.SECURE_CONTENT_TYPE_NOSNIFF,
     "static_root": str(settings.STATIC_ROOT),
     "staticfiles_backend": settings.STORAGES["staticfiles"]["BACKEND"],
+    "default_storage_backend": settings.STORAGES["default"]["BACKEND"],
+    "object_storage_required": settings.OBJECT_STORAGE_REQUIRED,
+    "storage_bucket": settings.SUPABASE_STORAGE_BUCKET,
     "middleware": settings.MIDDLEWARE,
 }))
 """
@@ -201,3 +207,12 @@ def test_static_files_have_a_production_root_and_whitenoise_backend():
     assert settings["middleware"].index("corsheaders.middleware.CorsMiddleware") < settings[
         "middleware"
     ].index("django.middleware.common.CommonMiddleware")
+
+
+def test_production_requires_supabase_storage_by_default():
+    settings = load_production_settings()
+    expected_backend = "config.foundation.supabase_storage.SupabaseStorage"
+
+    assert settings["default_storage_backend"] == expected_backend
+    assert settings["object_storage_required"] is True
+    assert settings["storage_bucket"] == "rental-marketplace-media"

@@ -12,7 +12,7 @@
 - TLS in transit; encrypted database volumes, backups, and object storage at rest. Keep provider/API credentials in a secret manager or injected runtime secrets, not source, images, database config, logs, or OpenAPI examples.
 - Minimize and classify personal, identity, address, payment, and condition data. Encrypt especially sensitive fields where supported and restrict decryption paths. Define jurisdiction-specific access, retention, export, correction, and deletion workflows.
 - Never store payment card number/CVV. Use provider-hosted collection/tokenization and retain opaque references only. Avoid logging OTPs, tokens, exact private addresses, evidence contents, or payment payloads.
-- Validate request size, content type, file signature, dimensions/duration, and malware scan state. Use private buckets, short-lived signed URLs, object-level authorization, random object keys, and content disposition controls. Strip unnecessary image metadata.
+- Validate request size, content type, and file signature before storage. Use a private Supabase bucket, random workspace-scoped object keys, and workspace plus target-object authorization before upload or signed-URL creation. Signed URLs are short-lived. Add dimension/duration checks, malware scanning, metadata stripping, and content disposition controls with later media workflows.
 - Apply CSRF protection where cookie authentication is used, strict CORS allowlists, secure cookies, HSTS, CSP for admin UI, clickjacking protection, secure headers, and safe redirect rules.
 - Protect against SQL injection through ORM/parameterized queries, SSRF in URL/provider features, mass assignment, unsafe deserialization, path traversal, XSS, and abusive search/upload workloads.
 - Validate all dynamic attributes using versioned server schemas; do not execute expressions or templates stored as configuration.
@@ -34,7 +34,7 @@
 ## Infrastructure, reliability, and release controls
 
 - Pin dependencies, produce an SBOM, scan dependencies/container images, and apply security updates. Build immutable images and run containers as non-root with restricted capabilities.
-- Isolate PostgreSQL, Redis, and storage on private networks. Use least-privileged service credentials and separate credentials by environment. Protect Redis from public access and configure persistence/eviction according to broker/cache roles.
+- Isolate PostgreSQL and Redis on private networks; use a private Supabase Storage bucket. Use backend-only storage credentials and separate credentials by environment. Protect Redis from public access and configure persistence/eviction according to broker/cache roles.
 - Run migrations as an explicit release step with reviewed forward/rollback strategy. Prefer expand/migrate/contract for zero-downtime schema changes. Back up PostgreSQL and object data, encrypt backups, and regularly test restore.
 - Set operational SLOs, queue-age alerts, provider failure alerts, reservation conflict monitoring, ledger reconciliation alerts, and audit log retention. Preserve request IDs across web, outbox, workers, and providers.
 - Conduct threat modeling for booking, payment, file upload, identity, admin, and webhook flows. Add dependency/security checks to CI, secret scanning, access reviews, and incident response procedures.

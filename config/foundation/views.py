@@ -1,12 +1,16 @@
-from botocore.exceptions import BotoCoreError
 from django.conf import settings
-from django.core.files.storage import default_storage
 from django.db import connection
 from django.db.utils import OperationalError
 from django.http import JsonResponse
 from django.views.decorators.http import require_GET
 from redis import Redis
 from redis.exceptions import RedisError
+
+from config.foundation.supabase_storage import (
+    SupabaseStorageError,
+    check_supabase_storage,
+    is_supabase_storage_configured,
+)
 
 
 @require_GET
@@ -31,12 +35,20 @@ def readiness(request):
         checks["redis"] = "unavailable"
 
     try:
-        default_storage.connection.meta.client.head_bucket(Bucket=default_storage.bucket_name)
-        checks["object_storage"] = "ok"
-    except BotoCoreError:
-        checks["object_storage"] = "unavailable"
+        storage_configured = is_supabase_storage_configured()
+        if storage_configured:
+            check_supabase_storage()
+            checks["supabase_storage"] = "ok"
+        elif settings.OBJECT_STORAGE_REQUIRED:
+            checks["supabase_storage"] = "unavailable"
+        else:
+            checks["supabase_storage"] = "not_required"
+    except SupabaseStorageError:
+        checks["supabase_storage"] = "unavailable"
 
-    ready = all(value == "ok" for value in checks.values())
+    core_ready = checks["database"] == "ok" and checks["redis"] == "ok"
+    storage_ready = checks["supabase_storage"] == "ok" if settings.OBJECT_STORAGE_REQUIRED else True
+    ready = core_ready and storage_ready
     return JsonResponse(
         {"status": "ready" if ready else "not_ready", "checks": checks},
         status=200 if ready else 503,

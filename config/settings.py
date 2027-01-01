@@ -239,19 +239,14 @@ CELERY_TIMEZONE = TIME_ZONE
 CELERY_BEAT_SCHEDULER = "celery.beat:PersistentScheduler"
 CELERY_BEAT_SCHEDULE_FILENAME = "/app/celerybeat-data/celerybeat-schedule"
 
+SUPABASE_URL = env("SUPABASE_URL", default="")
+SUPABASE_SECRET_KEY = env("SUPABASE_SECRET_KEY", default="")
+SUPABASE_STORAGE_BUCKET = env("SUPABASE_STORAGE_BUCKET", default="rental-marketplace-media")
+OBJECT_STORAGE_REQUIRED = env.bool("OBJECT_STORAGE_REQUIRED", default=not DEBUG)
+
 STORAGES = {
     "default": {
-        "BACKEND": "storages.backends.s3.S3Storage",
-        "OPTIONS": {
-            "access_key": env("AWS_ACCESS_KEY_ID", default=""),
-            "secret_key": env("AWS_SECRET_ACCESS_KEY", default=""),
-            "bucket_name": env("AWS_STORAGE_BUCKET_NAME", default="rental-media"),
-            "endpoint_url": env("AWS_S3_ENDPOINT_URL", default="http://localhost:9000"),
-            "region_name": env("AWS_S3_REGION_NAME", default="us-east-1"),
-            "addressing_style": env("AWS_S3_ADDRESSING_STYLE", default="path"),
-            "default_acl": env("AWS_DEFAULT_ACL", default="private"),
-            "querystring_auth": True,
-        },
+        "BACKEND": "config.foundation.supabase_storage.SupabaseStorage",
     },
     "staticfiles": {
         "BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage",

@@ -47,10 +47,7 @@ jobs:
       DATABASE_URL: postgis://rental:rental@localhost:5432/rental
       REDIS_URL: redis://localhost:6379/0
       CELERY_RESULT_BACKEND: redis://localhost:6379/1
-      AWS_ACCESS_KEY_ID: test-access
-      AWS_SECRET_ACCESS_KEY: test-secret
-      AWS_STORAGE_BUCKET_NAME: test-bucket
-      AWS_S3_ENDPOINT_URL: http://localhost:9000
+      OBJECT_STORAGE_REQUIRED: "false"
     steps:
       - uses: actions/checkout@v4
       - name: Install GeoDjango system dependencies

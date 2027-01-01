@@ -2,9 +2,9 @@
 
 ## 1. Product and system shape
 
-Build a Django modular monolith. One deployable application owns transactional business state and exposes a versioned REST API through Django REST Framework. PostgreSQL is the source of truth, with PostGIS for spatial search and constraints where useful. Redis supports Celery transport/cache/rate limiting; Celery workers process asynchronous work. JWT provides API authentication. S3-compatible object storage holds private media. OpenAPI documents the API.
+Build a Django modular monolith. One deployable application owns transactional business state and exposes a versioned REST API through Django REST Framework. PostgreSQL is the source of truth, with PostGIS for spatial search and constraints where useful. Redis supports Celery transport/cache/rate limiting; Celery workers process asynchronous work. JWT provides API authentication. Native Supabase Storage API holds private media; Supabase is not the application database. OpenAPI documents the API.
 
-The stack is local-first in the operational sense: the service and its data can run in a developer's or operator's local Docker environment, and core marketplace state does not depend on hosted proprietary services. External providers sit behind adapters. PostgreSQL, Redis, and S3-compatible storage can be provisioned locally. Locality-first discovery means prioritizing nearby rental listings. The API remains online-oriented; offline mutation/synchronization is not implied or required by this architecture.
+The stack is local-first in the operational sense: the service and its core data can run in a developer's or operator's local Docker environment. Supabase Storage is an external provider behind a backend adapter and is optional during local development; production keeps the bucket private and requires storage readiness. PostgreSQL remains the application database and Redis remains the broker/cache. Locality-first discovery means prioritizing nearby rental listings. The API remains online-oriented; offline mutation/synchronization is not implied or required by this architecture.
 
 Suggested deployables from one codebase:
 
@@ -13,7 +13,7 @@ Suggested deployables from one codebase:
 - `scheduler`: Celery Beat or a single equivalent scheduler for periodic jobs.
 - `postgres`: PostgreSQL with PostGIS.
 - `redis`: broker/cache, with explicit keyspace and eviction policies.
-- `object-storage`: S3-compatible service locally; managed S3-compatible storage in production.
+- `object-storage`: Supabase Storage through its native API; configure a private bucket per environment.
 
 Use a reverse proxy/TLS terminator in deployment. The database, object storage, and Redis stay on private networks. Do not turn the monolith into internal HTTP microservices: modules call each other through application services and domain events.
 
