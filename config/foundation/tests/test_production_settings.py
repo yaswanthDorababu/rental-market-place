@@ -216,3 +216,52 @@ def test_production_requires_supabase_storage_by_default():
     assert settings["default_storage_backend"] == expected_backend
     assert settings["object_storage_required"] is True
     assert settings["storage_bucket"] == "rental-marketplace-media"
+
+
+def load_email_settings(**overrides):
+    environment = os.environ.copy()
+    environment.update(
+        {
+            "DJANGO_SETTINGS_MODULE": "config.settings",
+            "DJANGO_DEBUG": "false",
+            "DJANGO_SECRET_KEY": "test-only-secret-key-" + ("x" * 64),
+            "DJANGO_ALLOWED_HOSTS": "api.example.test",
+            "EMAIL_PROVIDER": "smtp",
+            "EMAIL_BACKEND": "django.core.mail.backends.smtp.EmailBackend",
+            "RESEND_API_KEY": "test-only-resend-key",
+        }
+    )
+    environment.update(overrides)
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            (
+                "import json; from django.conf import settings; "
+                "print(json.dumps([settings.EMAIL_PROVIDER, settings.EMAIL_BACKEND]))"
+            ),
+        ],
+        cwd=PROJECT_ROOT,
+        env=environment,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    return json.loads(result.stdout)
+
+
+def test_email_provider_selects_resend_backend():
+    assert load_email_settings(EMAIL_PROVIDER="resend") == [
+        "resend",
+        "config.foundation.email_backend.ResendEmailBackend",
+    ]
+
+
+def test_email_provider_preserves_mailpit_and_console_backends():
+    assert load_email_settings(EMAIL_PROVIDER="smtp")[1] == (
+        "django.core.mail.backends.smtp.EmailBackend"
+    )
+    assert load_email_settings(EMAIL_PROVIDER="console") == [
+        "console",
+        "django.core.mail.backends.console.EmailBackend",
+    ]

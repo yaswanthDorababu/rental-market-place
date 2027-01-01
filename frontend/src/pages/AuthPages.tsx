@@ -110,6 +110,7 @@ type RegistrationValues = z.infer<typeof registrationSchema>
 export function RegisterPage() {
   const { error, setError, displayError } = useServerError()
   const [submittedEmail, setSubmittedEmail] = useState('')
+  const [verificationEmailSent, setVerificationEmailSent] = useState(true)
   const [submitting, setSubmitting] = useState(false)
   const {
     register,
@@ -126,6 +127,7 @@ export function RegisterPage() {
     try {
       const account = await authApi.register(values)
       setSubmittedEmail(account.email)
+      setVerificationEmailSent(account.verification_email_sent !== false)
     } catch (cause) {
       displayError(cause)
     } finally {
@@ -138,8 +140,15 @@ export function RegisterPage() {
       <AuthFrame title="Check your inbox." description="One quick step before you can sign in.">
         <div className="success-panel" role="status">
           <span className="success-icon">✓</span>
-          <h2>Verification email sent</h2>
-          <p>We sent a verification message to <strong>{submittedEmail}</strong>. Open it and follow the instructions before signing in.</p>
+          <h2>{verificationEmailSent ? 'Verification email sent' : 'Your account is ready'}</h2>
+          <p>
+            {verificationEmailSent
+              ? <>We sent a verification message to <strong>{submittedEmail}</strong>. Open it and follow the instructions before signing in.</>
+              : <>We could not send a verification message to <strong>{submittedEmail}</strong> just now. You can request another from the resend verification page.</>}
+          </p>
+          {!verificationEmailSent && (
+            <Link className="text-link" to="/resend-verification">Resend verification email</Link>
+          )}
           {window.location.hostname === 'localhost' && (
             <a className="text-link" href="http://localhost:8025/" target="_blank" rel="noreferrer">Open local email inbox ↗</a>
           )}

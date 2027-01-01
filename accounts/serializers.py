@@ -38,6 +38,13 @@ class AccountSerializer(serializers.ModelSerializer):
         read_only_fields = ("id", "email", "email_verified", "date_joined", "is_staff")
 
 
+class RegistrationResponseSerializer(AccountSerializer):
+    verification_email_sent = serializers.BooleanField(read_only=True)
+
+    class Meta(AccountSerializer.Meta):
+        fields = AccountSerializer.Meta.fields + ("verification_email_sent",)
+
+
 class RegistrationSerializer(serializers.ModelSerializer):
     password = serializers.CharField(write_only=True, trim_whitespace=False)
 

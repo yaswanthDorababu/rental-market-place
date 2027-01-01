@@ -1,4 +1,5 @@
 import json
+from unittest.mock import patch
 
 import pytest
 from django.core import mail
@@ -178,6 +179,34 @@ def test_workspace_invitation_acceptance_creates_scoped_membership(settings):
     assert accepted.status_code == 201
     assert accepted.data["role_slug"] == "administrator"
     assert [str(item) for item in accepted.data["location_ids"]] == [str(location.pk)]
+
+
+@pytest.mark.django_db
+@patch("workspaces.views.send_workspace_invitation", return_value=False)
+def test_invitation_email_failure_rolls_back_pending_invitation(send_invitation):
+    owner = User.objects.create_user("owner-failure@example.com", password="Password-123!abc")
+    owner.email_verified_at = timezone.now()
+    owner.save(update_fields=("email_verified_at",))
+    owner_client = APIClient()
+    owner_client.force_authenticate(owner)
+    workspace_response = owner_client.post(
+        "/api/v1/workspaces/",
+        {"kind": "business", "display_name": "Rental Team"},
+        format="json",
+    )
+    workspace = Workspace.objects.get(pk=workspace_response.data["id"])
+
+    response = owner_client.post(
+        f"/api/v1/workspaces/{workspace.pk}/memberships/",
+        {"email": "invite-failure@example.com", "role_slug": "administrator"},
+        format="json",
+    )
+
+    assert response.status_code == 503
+    assert not WorkspaceInvitation.objects.filter(
+        workspace=workspace,
+        email="invite-failure@example.com",
+    ).exists()
 
 
 @pytest.mark.django_db

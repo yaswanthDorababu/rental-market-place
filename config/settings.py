@@ -216,10 +216,22 @@ PUBLIC_FRONTEND_URL = (
     or ("http://localhost:5173" if DEBUG else PUBLIC_API_URL)
 )
 WORKSPACE_INVITATION_TTL_HOURS = env.int("WORKSPACE_INVITATION_TTL_HOURS", default=72)
-EMAIL_BACKEND = env(
-    "EMAIL_BACKEND",
-    default="django.core.mail.backends.smtp.EmailBackend",
-)
+EMAIL_PROVIDER = env("EMAIL_PROVIDER", default="smtp").strip().lower()
+if EMAIL_PROVIDER == "resend":
+    EMAIL_BACKEND = "config.foundation.email_backend.ResendEmailBackend"
+elif EMAIL_PROVIDER == "console":
+    EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
+elif EMAIL_PROVIDER in {"smtp", "mailpit"}:
+    EMAIL_BACKEND = env(
+        "EMAIL_BACKEND",
+        default="django.core.mail.backends.smtp.EmailBackend",
+    )
+else:
+    raise ImproperlyConfigured("EMAIL_PROVIDER must be one of: resend, smtp, mailpit, console.")
+RESEND_API_KEY = env("RESEND_API_KEY", default="")
+RESEND_API_TIMEOUT = env.int("RESEND_API_TIMEOUT", default=10)
+if RESEND_API_TIMEOUT <= 0:
+    raise ImproperlyConfigured("RESEND_API_TIMEOUT must be a positive number of seconds.")
 EMAIL_HOST = env("EMAIL_HOST", default="mailpit")
 EMAIL_PORT = env.int("EMAIL_PORT", default=1025)
 EMAIL_HOST_USER = env("EMAIL_HOST_USER", default="")

@@ -8,6 +8,7 @@ export interface Account {
   timezone: string
   date_joined: string
   is_staff: boolean
+  verification_email_sent?: boolean
 }
 
 export interface AuthTokens {

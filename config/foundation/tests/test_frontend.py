@@ -15,7 +15,13 @@ class FrontendPageTests(SimpleTestCase):
             index.write_text("<!doctype html><div id='root'></div>", encoding="utf-8")
 
             with patch("config.urls.FRONTEND_INDEX", index):
-                for url in ("/", "/login", "/app/workspaces"):
+                for url in (
+                    "/",
+                    "/login",
+                    "/app/workspaces",
+                    "/verify-email?uid=account-id&token=one-time",
+                    "/reset-password?uid=account-id&token=one-time",
+                ):
                     with self.subTest(url=url):
                         response = self.client.get(url)
                         self.assertEqual(response.status_code, 200)

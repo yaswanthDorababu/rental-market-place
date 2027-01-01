@@ -49,6 +49,12 @@ class Conflict(APIException):
     default_code = "conflict"
 
 
+class InvitationEmailUnavailable(APIException):
+    status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+    default_detail = "The invitation email could not be sent. Please try again."
+    default_code = "invitation_email_unavailable"
+
+
 def get_workspace_or_404(user, workspace_id):
     workspaces = Workspace.objects.filter(
         pk=workspace_id,
@@ -322,7 +328,8 @@ class WorkspaceMembershipListCreateView(APIView):
                     for location_id in data["location_ids"]
                 ]
             )
-            send_workspace_invitation(invitation, token)
+            if not send_workspace_invitation(invitation, token):
+                raise InvitationEmailUnavailable()
             record_event(
                 actor=request.user,
                 action="workspace.member_invited",

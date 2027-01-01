@@ -25,6 +25,7 @@ from .serializers import (
     EmailAddressSerializer,
     PasswordResetConfirmSerializer,
     ProfileUpdateSerializer,
+    RegistrationResponseSerializer,
     RegistrationSerializer,
     VerifyEmailSerializer,
 )
@@ -38,7 +39,10 @@ class ScopedAuthView(APIView):
 class RegistrationView(ScopedAuthView):
     throttle_scope = "auth_register"
 
-    @extend_schema(request=RegistrationSerializer, responses={201: AccountSerializer})
+    @extend_schema(
+        request=RegistrationSerializer,
+        responses={201: RegistrationResponseSerializer},
+    )
     def post(self, request):
         serializer = RegistrationSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -50,8 +54,11 @@ class RegistrationView(ScopedAuthView):
                 target=user,
                 request_id=getattr(request, "correlation_id", ""),
             )
-        send_email_verification(user)
-        return Response(AccountSerializer(user).data, status=status.HTTP_201_CREATED)
+        user.verification_email_sent = send_email_verification(user)
+        return Response(
+            RegistrationResponseSerializer(user).data,
+            status=status.HTTP_201_CREATED,
+        )
 
 
 class EmailVerificationView(ScopedAuthView):

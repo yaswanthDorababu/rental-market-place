@@ -1,3 +1,4 @@
+from unittest.mock import patch
 from urllib.parse import parse_qs, urlparse
 
 import pytest
@@ -59,6 +60,34 @@ def test_registration_requires_email_verification_before_jwt_login(settings):
     )
     assert login.status_code == 200
     assert {"access", "refresh"} <= login.data.keys()
+
+
+@pytest.mark.django_db
+@patch("accounts.views.send_email_verification", side_effect=[False, True])
+def test_failed_registration_email_keeps_account_and_allows_verification_resend(
+    send_verification,
+):
+    client = APIClient()
+    registration = client.post(
+        "/api/v1/auth/register/",
+        {
+            "email": "retry@example.com",
+            "password": "A-Strong-Password-2026!",
+        },
+        format="json",
+    )
+
+    assert registration.status_code == 201
+    assert registration.data["verification_email_sent"] is False
+    assert User.objects.filter(email="retry@example.com").exists()
+
+    resend = client.post(
+        "/api/v1/auth/email/resend-verification/",
+        {"email": "retry@example.com"},
+        format="json",
+    )
+    assert resend.status_code == 200
+    assert send_verification.call_count == 2
 
 
 @pytest.mark.django_db

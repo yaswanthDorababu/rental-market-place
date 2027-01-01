@@ -1,8 +1,9 @@
 import json
 
 from django.conf import settings
-from django.core.mail import send_mail
 from django.urls import reverse
+
+from config.foundation.email_delivery import send_transactional_email
 
 
 def send_workspace_invitation(invitation, token):
@@ -12,10 +13,10 @@ def send_workspace_invitation(invitation, token):
         f"Sign in with {invitation.email}, then POST to {endpoint} with:\n"
         f"{json.dumps({'token': token})}\n"
     )
-    send_mail(
+    return send_transactional_email(
         f"Invitation to {invitation.workspace.display_name}",
         body,
         settings.DEFAULT_FROM_EMAIL,
         [invitation.email],
-        fail_silently=False,
+        workflow="workspace_invitation",
     )
